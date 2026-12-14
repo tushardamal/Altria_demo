@@ -1,0 +1,40 @@
+version: 1
+project:
+  name: sap_product_master_poc
+  environment: dev
+source:
+  catalog: mfg_catalog
+  schema: sap
+  format: delta
+  access_mode: unity_catalog
+  # Demo: source and target catalogs may be in one workspace.
+  # Production: MFG catalog read-only workspace binding and SELECT grants are provisioned separately.
+target:
+  catalog: project_catalog
+  bronze_schema: bronze
+  silver_schema: silver
+  gold_schema: gold
+  control_schema: control
+security:
+  authentication: databricks_job_run_as_identity
+  source_workspace_binding: READ_ONLY # intended production policy; not applied by this YAML
+  source_privileges: [USE_CATALOG, USE_SCHEMA, SELECT]
+  secrets_in_config: false
+pipeline:
+  tables:
+    - name: mara
+      keys: [MANDT, MATNR]
+      strategy: watermark_hash
+      watermark: LAEDA
+      bronze: mara
+      silver: mara
+    - name: makt
+      keys: [MANDT, MATNR, SPRAS]
+      strategy: snapshot_hash
+      watermark: null
+      bronze: makt
+      silver: makt
+  silver_history: scd2
+  gold_table: dim_product
+  language: E
+  snapshot_delete_detection: false # missing source records are not treated as deletes
